@@ -1168,7 +1168,8 @@
         radius = 1,
         placing = false,
         touched = false,
-        tween = null;
+        tween = null,
+        zoomTo = 0; // camera distance the mouse wheel is easing towards (0 = none)
 
       /* ---------- Framing ---------- */
       function frameModel(obj) {
@@ -1323,6 +1324,7 @@
           start: performance.now(),
           dur: reduceMotion ? 1 : 1000,
         };
+        zoomTo = 0;
       }
       const qId = new THREE.Quaternion(),
         qTmp = new THREE.Quaternion();
@@ -1457,7 +1459,8 @@
         occDirty = true,
         busyUntil = 0,
         lastRender = 0,
-        lastOcc = 0;
+        lastOcc = 0,
+        lastFrame = 0;
       function kick(ms = 0) {
         dirty = true;
         occDirty = true;
@@ -1495,8 +1498,20 @@
       function loop(t) {
         requestAnimationFrame(loop);
         if (!visible || document.hidden) return;
+        const dt = Math.min(100, t - lastFrame);
+        lastFrame = t;
         if (tween) {
           stepTween(t);
+          dirty = true;
+          occDirty = true;
+        }
+        if (zoomTo) {
+          // time-based easing, so the zoom glides the same way at any frame rate
+          const off = camera.position.clone().sub(controls.target),
+            d = off.length(),
+            next = d + (zoomTo - d) * (reduceMotion ? 1 : 1 - Math.exp(-dt / 70));
+          camera.position.copy(controls.target).addScaledVector(off.normalize(), next);
+          if (Math.abs(zoomTo - next) < zoomTo * 0.001) zoomTo = 0;
           dirty = true;
           occDirty = true;
         }
@@ -1553,12 +1568,35 @@
         controls.autoRotate = false;
         $("bRotate").setAttribute("aria-pressed", "false");
       }
-      controls.addEventListener("start", () => {
+      function takeOver() {
         tween = null;
         touched = true;
         stage.classList.add("touched");
         stopAutoRotate();
-      });
+      }
+      controls.addEventListener("start", takeOver);
+      // Mouse wheel / touchpad zoom, eased and proportional to the scroll. OrbitControls (r160) jumps 5% per
+      // wheel event whatever its size, which looks steppy and drops steps when the browser merges events.
+      // Captured on the stage so it also works over the hotspots; pinch on phones stays with OrbitControls.
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          if (!root.children.length) return;
+          e.preventDefault();
+          e.stopPropagation(); // keeps OrbitControls' own wheel zoom out of it
+          takeOver();
+          let px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+          if (e.ctrlKey) px *= 5; // touchpad pinch arrives as ctrl + small wheel steps
+          const from = zoomTo || camera.position.distanceTo(controls.target);
+          zoomTo = THREE.MathUtils.clamp(
+            from * Math.exp(THREE.MathUtils.clamp(px, -300, 300) * 0.001),
+            controls.minDistance,
+            controls.maxDistance,
+          );
+          kick();
+        },
+        { capture: true, passive: false },
+      );
       $("bRotate").addEventListener("click", () => {
         controls.autoRotate = !controls.autoRotate;
         $("bRotate").setAttribute("aria-pressed", String(controls.autoRotate));
