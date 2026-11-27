@@ -237,15 +237,17 @@
         position: absolute;
         left: 0;
         top: 0;
-        width: 28px;
-        height: 28px;
-        margin: -14px 0 0 -14px;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        display: grid;
+        place-items: center;
         padding: 0;
         border-radius: 50%;
         border: 2px solid var(--accent);
         background: #fff;
         color: var(--accent);
-        font: 700 12px/24px var(--display);
+        font: 700 12px/1 var(--display);
         text-align: center;
         cursor: pointer;
         pointer-events: auto;
@@ -455,6 +457,17 @@
           background 0.15s,
           color 0.15s,
           border-color 0.15s;
+      }
+      /* hotspot icons (icon-*.svg), inlined so they follow the marker's colour */
+      .hs svg,
+      .row .n svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+        color: inherit;
+      }
+      .row .n.ico {
+        color: var(--accent);
       }
       .row .t {
         font: 600 14px/1.35 var(--display);
@@ -857,6 +870,7 @@
    Upload this page to wp-content/uploads/viewer3d/. The model comes from GitHub (Lynxdrone/Tour3D, wordpress/riio.glb)
    through the jsDelivr CDN. If the model changes, give the new file a new name and update `file`: browsers keep the old one up to 7 days.
    riio.html#edit adds the tools to place points and copy their configuration (visitors never see them).
+   icon = an SVG file in the svg/ folder next to this page, shown on the marker and in the list; without one the point shows its number.
    pos = point on the model, cam = where the camera looks from when the point opens (model coordinates, mm).
    view = starting camera angle in degrees [azimuth, elevation]. */
       const RIIO = {
@@ -870,6 +884,7 @@
           {
             pos: [-179.94, 6.75, 0.53],
             cam: [-763.6, 472.8, -410.9],
+            icon: "svg/icon-camera.svg",
             fr: [
               "Caméra RGB 4K",
               "Filme en 4K à 30 images par seconde pour des images d'inspection nettes et détaillées.",
@@ -882,6 +897,7 @@
           {
             pos: [-79.73, 111.94, -0.46],
             cam: [-698.3, 598.1, -375.4],
+            icon: "svg/icon-lidar.svg",
             fr: [
               "LiDAR",
               "Capte 200 000 points par seconde avec une précision de 2 cm sur 40 m de portée, pour une cartographie fidèle de l'environnement.",
@@ -894,6 +910,7 @@
           {
             pos: [154.21, 14.81, 0.14],
             cam: [430.8, 153.7, 132.7],
+            icon: "svg/icon-battery.svg",
             fr: [
               "Batterie",
               "Une batterie 6S de 6 000 mAh offre plus de 10 minutes de vol.",
@@ -906,6 +923,7 @@
           {
             pos: [-168.6, 19.15, -51.51],
             cam: [-510.7, 343.8, -458.8],
+            icon: "svg/icon-light.svg",
             fr: [
               "Éclairage 10 000 lumens",
               "10 000 lumens pour éclairer les espaces sombres, avec des modes intelligents : plein, poussière et oblique.",
@@ -918,6 +936,7 @@
           {
             pos: [31.25, 48.02, 21.58],
             cam: [344.4, 234.5, 48.2],
+            icon: "svg/icon-ethernet.svg",
             fr: [
               "Extraction des données",
               "Un connecteur LiDAR et données combiné, en Ethernet 100/1000, pour transférer rapidement les données capturées.",
@@ -930,12 +949,14 @@
           {
             pos: [26.62, 37, -1],
             cam: [328.7, 351.1, 117.4],
+            icon: "svg/icon-power.svg",
             fr: ["Bouton marche/arrêt", "Allume et éteint le drone."],
             en: ["On/Off Button", "Turns the drone on and off."],
           },
           {
             pos: [114.5, 29.44, 177.49],
             cam: [537.4, 400.2, 708.1],
+            icon: "svg/icon-shield.svg",
             fr: [
               "Éléments de protection",
               "Résistent aux chocs latéraux et verticaux, pour protéger le drone lorsqu'il vole au plus près des structures.",
@@ -948,6 +969,7 @@
           {
             pos: [-2.25, 137.74, -1.53],
             cam: [-431.3, 317.5, -126.8],
+            icon: "svg/icon-handle.svg",
             fr: [
               "Poignée de protection",
               "Permet de saisir et de transporter le drone en toute sécurité.",
@@ -960,6 +982,7 @@
           {
             pos: [-179.75, -10.24, 0.37],
             cam: [-405.6, 77.7, -58.4],
+            icon: "svg/icon-laser.svg",
             fr: [
               "Laser 1D",
               "Un faisceau laser unique mesure la distance jusqu'à la surface située devant la caméra.",
@@ -972,6 +995,7 @@
           {
             pos: [-156.51, -2.41, 32.35],
             cam: [-342, 53, -41.9],
+            icon: "svg/icon-gimbal.svg",
             fr: [
               "Nacelle",
               "Incline les caméras de -90° à +90° pour viser droit vers le bas, droit devant ou droit vers le haut.",
@@ -984,6 +1008,7 @@
           {
             pos: [12.76, 30.77, 0.9],
             cam: [111.5, 177.6, -66.3],
+            icon: "svg/icon-status.svg",
             fr: ["Voyant d'état", "Indique l'état du drone en un coup d'œil."],
             en: ["Indicator Light", "Shows the drone's status at a glance."],
           },
@@ -1009,7 +1034,7 @@
           panelEyebrow: "Fiche interactive",
           panelTitle: "Points clés",
           intro:
-            "Cliquez sur un numéro, sur le drone ou dans la liste, pour zoomer sur l'élément.",
+            "Cliquez sur une icône, sur le drone ou dans la liste, pour zoomer sur l'élément.",
           prev: "Point précédent",
           next: "Point suivant",
           page: "Voir la page RIIO",
@@ -1041,7 +1066,7 @@
           panelEyebrow: "Interactive tour",
           panelTitle: "Key features",
           intro:
-            "Click a number on the drone or in the list to zoom in on that part.",
+            "Click an icon on the drone or in the list to zoom in on that part.",
           prev: "Previous point",
           next: "Next point",
           page: "View the RIIO page",
@@ -1216,16 +1241,31 @@
       /* ---------- Points ---------- */
       const label = (p) => (p[lang] && p[lang][0] ? p[lang] : p.fr);
       const pad = (n) => String(n).padStart(2, "0");
+      // Hotspot icons: the icon-*.svg files next to this page, inlined so they take the marker's colour.
+      // A point without an icon (or whose file can't be loaded) shows its number instead.
+      const icons = {};
+      const iconsReady = Promise.all(
+        [...new Set(RIIO.hotspots.map((h) => h.icon).filter(Boolean))].map((f) =>
+          fetch(new URL(f, location.href))
+            .then((r) => (r.ok ? r.text() : ""))
+            .then((t) => {
+              if (t.trim().startsWith("<svg")) icons[f] = t;
+            })
+            .catch(() => {}),
+        ),
+      );
 
       function renderPoints() {
         hsLayer.replaceChildren();
         list.replaceChildren();
         points.forEach((p, i) => {
-          const [title, text] = label(p);
+          const [title, text] = label(p),
+            ico = icons[p.icon];
           const b = document.createElement("button");
           b.type = "button";
           b.className = "hs";
-          b.textContent = i + 1;
+          if (ico) b.innerHTML = ico;
+          else b.textContent = i + 1;
           b.dataset.label = title;
           b.setAttribute("aria-label", `${i + 1}. ${title}`);
           b.addEventListener("click", (e) => {
@@ -1240,7 +1280,11 @@
           row.type = "button";
           row.className = "row";
           row.innerHTML = '<span class="n"></span><span class="t"></span>';
-          row.querySelector(".n").textContent = pad(i + 1);
+          const n = row.querySelector(".n");
+          if (ico) {
+            n.innerHTML = ico;
+            n.classList.add("ico");
+          } else n.textContent = pad(i + 1);
           row.querySelector(".t").textContent = title;
           row.addEventListener("click", () =>
             i === activeIdx && !editMode ? setActive(-1) : focusPoint(i),
@@ -1384,7 +1428,7 @@
         if (!editMode) return;
         const rows = points.map(
           (p) =>
-            `    { pos: ${JSON.stringify(p.pos)}${p.cam ? `, cam: ${JSON.stringify(p.cam)}` : ""},\n` +
+            `    { pos: ${JSON.stringify(p.pos)}${p.cam ? `, cam: ${JSON.stringify(p.cam)}` : ""}${p.icon ? `, icon: ${JSON.stringify(p.icon)}` : ""},\n` +
             `      fr: ${JSON.stringify(p.fr)},\n      en: ${JSON.stringify(p.en)} },`,
         );
         $("cfg").value = `  hotspots: [\n${rows.join("\n")}\n  ],`;
@@ -1693,13 +1737,16 @@
           controls.target.copy(v.target);
           controls.update();
           $("loading").hidden = true;
-          points = RIIO.hotspots.map((h) => ({
-            pos: [...h.pos],
-            cam: h.cam ? [...h.cam] : null,
-            fr: [...h.fr],
-            en: [...(h.en || h.fr)],
-          }));
-          renderPoints();
+          iconsReady.then(() => {
+            points = RIIO.hotspots.map((h) => ({
+              pos: [...h.pos],
+              cam: h.cam ? [...h.cam] : null,
+              icon: h.icon,
+              fr: [...h.fr],
+              en: [...(h.en || h.fr)],
+            }));
+            renderPoints();
+          });
           kick(1500);
           // Build the raycast trees one mesh at a time after the first frame, so the drone shows up straight away
           const build = (k) => {
