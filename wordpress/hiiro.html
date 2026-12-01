@@ -1,0 +1,1850 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>HIIRO en 3D · Lynxdrone</title>
+    <script>
+      // ?theme=dark switches the colours before the first paint (light is the default)
+      if (new URLSearchParams(location.search).get("theme") === "dark")
+        document.documentElement.dataset.theme = "dark";
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap"
+    />
+    <style>
+      /* Light "studio" viewer in the lynxdrone.fr look: Montserrat + Roboto, Lynx blue, anthracite text,
+   light grey backgrounds, square outlined buttons. Viewer on the left, key-feature list on the right
+   (stacked under the viewer on phones). */
+      :root {
+        --bg: #eceff1;
+        --panel: #ffffff;
+        --ink: #20282d;
+        --text: #3e474c;
+        --muted: #5b656b;
+        --line: #e2e6e8;
+        --brand: #16ace3; /* Lynx blue: decoration (frame corners, rings, bars) */
+        --accent: #16ace3; /* Lynx blue: text, markers, icons and fills behind white */
+        --accent-soft: rgba(22, 172, 227, 0.09);
+        --stage-hi: #ffffff; /* glow behind the robot */
+        --stage-mid: #f4f6f7;
+        --dot: rgba(32, 40, 45, 0.1);
+        --surface: rgba(255, 255, 255, 0.92); /* buttons floating over the viewer */
+        --edge: rgba(32, 40, 45, 0.2);
+        --hover: #f7f9fa;
+        --shadow: rgba(32, 40, 45, 0.2);
+        --display: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+        --body: "Roboto", "Helvetica Neue", Arial, sans-serif;
+        color-scheme: light;
+      }
+      /* ?theme=dark */
+      :root[data-theme="dark"] {
+        --bg: #000000;
+        --panel: #000000;
+        --ink: #eef2f4;
+        --text: #c3cbd0;
+        --muted: #8e999f;
+        --line: #283238;
+        --accent-soft: rgba(22, 172, 227, 0.12);
+        --stage-hi: #46525a; /* lighter glow so the dark robot stands out */
+        --stage-mid: #262f34;
+        --dot: rgba(255, 255, 255, 0.07);
+        --surface: rgba(24, 32, 36, 0.92);
+        --edge: rgba(255, 255, 255, 0.18);
+        --hover: rgba(255, 255, 255, 0.04);
+        --shadow: rgba(0, 0, 0, 0.45);
+        color-scheme: dark;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 400 14px/1.5 var(--body);
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      .app {
+        height: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        background: var(--bg);
+      }
+
+      /* ---------- Viewer ---------- */
+      .stage {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(
+            ellipse 72% 68% at 50% 50%,
+            transparent 35%,
+            var(--bg) 100%
+          ),
+          radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px,
+          radial-gradient(
+            ellipse at 50% 45%,
+            var(--stage-hi) 0%,
+            var(--stage-mid) 55%,
+            var(--bg) 100%
+          );
+      }
+      #c {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+        outline: none;
+      }
+      #c:active {
+        cursor: grabbing;
+      }
+      .stage.placing #c {
+        cursor: crosshair;
+      }
+
+      /* viewfinder corners, like an inspection camera */
+      .frame {
+        position: absolute;
+        inset: 16px;
+        pointer-events: none;
+        --c: var(--brand);
+        --l: 22px;
+        --w: 2px;
+        background:
+          linear-gradient(var(--c), var(--c)) 0 0 / var(--l) var(--w),
+          linear-gradient(var(--c), var(--c)) 0 0 / var(--w) var(--l),
+          linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) var(--w),
+          linear-gradient(var(--c), var(--c)) 100% 0 / var(--w) var(--l),
+          linear-gradient(var(--c), var(--c)) 0 100% / var(--l) var(--w),
+          linear-gradient(var(--c), var(--c)) 0 100% / var(--w) var(--l),
+          linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) var(--w),
+          linear-gradient(var(--c), var(--c)) 100% 100% / var(--w) var(--l);
+        background-repeat: no-repeat;
+      }
+
+      .brand {
+        position: absolute;
+        top: 36px;
+        left: 40px;
+        right: 96px;
+        pointer-events: none;
+        display: grid;
+        justify-items: start;
+      }
+      .eyebrow {
+        font: 600 11px/1.2 var(--display);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .brand h1 {
+        margin: 8px 0 0;
+        font: 700 clamp(30px, 3.6vw, 46px)/1 var(--display);
+        letter-spacing: 0.05em;
+        color: var(--ink);
+      }
+      .brand .sub {
+        margin-top: 8px;
+        font: 400 14px/1.4 var(--body);
+        color: var(--muted);
+      }
+      .hint {
+        position: absolute;
+        left: 40px;
+        bottom: 34px;
+        right: 40px;
+        pointer-events: none;
+        font: 500 10.5px/1.4 var(--display);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .brand,
+      .hint {
+        transition: opacity 0.3s;
+      }
+      .stage.focus .brand,
+      .stage.focus .hint {
+        opacity: 0;
+      } /* close-ups: the robot fills the view, the list names the part */
+
+      .tools {
+        position: absolute;
+        top: 32px;
+        right: 32px;
+        display: grid;
+        gap: 6px;
+      }
+      .tool {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        cursor: pointer;
+        border: 1px solid var(--edge);
+        border-radius: 2px;
+        background: var(--surface);
+        color: var(--ink);
+        transition:
+          background 0.15s,
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .tool:hover {
+        border-color: var(--ink);
+      }
+      .tool:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .tool[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .tool svg {
+        width: 18px;
+        height: 18px;
+      }
+      @media (hover: hover) {
+        .tool::after {
+          content: attr(data-tip);
+          position: absolute;
+          right: calc(100% + 8px);
+          top: 50%;
+          transform: translateY(-50%);
+          white-space: nowrap;
+          padding: 6px 9px;
+          border-radius: 2px;
+          background: var(--ink);
+          color: var(--panel);
+          font: 600 11px/1.2 var(--display);
+          letter-spacing: 0.03em;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.15s;
+        }
+        .tool:hover::after {
+          opacity: 1;
+        }
+      }
+
+      #hotspots {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .hs {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid var(--accent);
+        background: var(--panel);
+        color: var(--accent);
+        font: 700 12px/1 var(--display);
+        text-align: center;
+        cursor: pointer;
+        pointer-events: auto;
+        box-shadow: 0 2px 8px var(--shadow);
+        transition:
+          opacity 0.2s,
+          background 0.15s,
+          color 0.15s,
+          box-shadow 0.2s;
+        will-change: transform;
+      }
+      .hs::after {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        border-radius: 50%;
+        border: 2px solid var(--brand);
+        opacity: 0;
+        pointer-events: none;
+        animation: ping 2.8s ease-out infinite;
+      }
+      @keyframes ping {
+        0% {
+          transform: scale(1);
+          opacity: 0.6;
+        }
+        70%,
+        100% {
+          transform: scale(1.9);
+          opacity: 0;
+        }
+      }
+      .stage.touched .hs::after,
+      .hs.active::after,
+      .hs.occluded::after {
+        animation: none;
+      }
+      .hs:hover,
+      .hs:focus-visible,
+      .hs.active {
+        background: var(--accent);
+        color: #fff;
+        outline: none;
+      }
+      .hs.active {
+        box-shadow:
+          0 0 0 6px rgba(22, 172, 227, 0.28),
+          0 2px 10px var(--shadow);
+      }
+      .hs.occluded {
+        opacity: 0.35;
+      }
+      .hs.offscreen {
+        display: none;
+      }
+      @media (hover: hover) {
+        .hs::before {
+          content: attr(data-label);
+          position: absolute;
+          left: calc(100% + 10px);
+          top: 50%;
+          transform: translateY(-50%);
+          white-space: nowrap;
+          padding: 6px 9px;
+          border-radius: 2px;
+          background: var(--ink);
+          color: var(--panel);
+          font: 600 11px/1.2 var(--display);
+          letter-spacing: 0.03em;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.15s;
+        }
+        .hs.flip::before {
+          left: auto;
+          right: calc(100% + 10px);
+        }
+        .hs:hover::before,
+        .hs:focus-visible::before {
+          opacity: 1;
+        }
+      }
+
+      .loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        text-align: center;
+        pointer-events: none;
+      }
+      .loading .txt {
+        font: 600 11px/1.4 var(--display);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--ink);
+      }
+      .loading .txt b {
+        color: var(--accent);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar {
+        width: 200px;
+        height: 2px;
+        background: var(--edge);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width 0.2s;
+      }
+      .loading .err {
+        max-width: 320px;
+        margin: 0;
+        font: 400 13px/1.5 var(--body);
+        color: var(--muted);
+      }
+
+      /* ---------- Key-feature list ---------- */
+      aside {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+      }
+      .panel-head {
+        padding: 34px 26px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .panel-head h2 {
+        margin: 8px 0 6px;
+        font: 600 22px/1.2 var(--display);
+        color: var(--ink);
+      }
+      .panel-head p {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .list {
+        position: relative;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        flex: 1;
+      }
+      .item {
+        position: relative;
+        border-bottom: 1px solid var(--line);
+        transition: background 0.15s;
+      }
+      .item::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--brand);
+        transform: scaleY(0);
+        transition: transform 0.2s;
+      }
+      .item:hover {
+        background: var(--hover);
+      }
+      .item.active {
+        background: var(--accent-soft);
+      }
+      .item.active::before {
+        transform: scaleY(1);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        gap: 14px;
+        align-items: center;
+        width: 100%;
+        padding: 13px 26px;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .row:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: -2px;
+      }
+      .row .n {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--edge);
+        font: 600 12px/1 var(--display);
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        transition:
+          background 0.15s,
+          color 0.15s,
+          border-color 0.15s;
+      }
+      /* hotspot icons (icon-*.svg), inlined so they follow the marker's colour */
+      .hs svg,
+      .row .n svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+        color: inherit;
+      }
+      .row .n.ico {
+        color: var(--accent);
+      }
+      .row .t {
+        font: 600 14px/1.35 var(--display);
+        color: var(--ink);
+      }
+      .item.active .n {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .item.active .t {
+        color: var(--accent);
+      }
+      .item p {
+        display: none;
+        margin: -4px 26px 16px 70px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: var(--text);
+      }
+      .item.active p {
+        display: block;
+      }
+
+      .panel-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        padding: 14px 26px;
+        border-top: 1px solid var(--line);
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .navbtn {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 1px solid var(--ink);
+        border-radius: 2px;
+        background: none;
+        color: var(--ink);
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .navbtn:hover {
+        background: var(--ink);
+        color: var(--panel);
+      }
+      .navbtn:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .navbtn svg {
+        width: 16px;
+        height: 16px;
+      }
+      .count {
+        min-width: 64px;
+        text-align: center;
+        font: 600 12px/1 var(--display);
+        letter-spacing: 0.1em;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .link {
+        font: 600 12px/1.3 var(--display);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      /* edit mode only (hiiro.html#edit) */
+      .fields {
+        display: grid;
+        gap: 6px;
+        margin: -2px 26px 14px 70px;
+      }
+      .fields input,
+      .fields textarea,
+      #cfg {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        background: var(--panel);
+        color: var(--ink);
+        font: 400 13px/1.45 var(--body);
+        padding: 7px 9px;
+      }
+      .fields textarea {
+        resize: vertical;
+        min-height: 64px;
+      }
+      .item:not(.active) .fields {
+        display: none;
+      }
+      .acts {
+        display: flex;
+        gap: 12px;
+      }
+      .mini {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--accent);
+        font: 500 12px var(--body);
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      .edit-foot {
+        display: grid;
+        gap: 8px;
+        width: 100%;
+      }
+      .edit-foot .note {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .btn {
+        padding: 9px 14px;
+        border: 1px solid var(--ink);
+        border-radius: 2px;
+        background: none;
+        color: var(--ink);
+        font: 600 12px var(--display);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: var(--ink);
+        color: var(--panel);
+      }
+      #cfg {
+        height: 130px;
+        font:
+          400 11px/1.4 ui-monospace,
+          Consolas,
+          monospace;
+      }
+
+      @media (max-width: 760px) {
+        .app {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(0, 1fr) minmax(0, 42%);
+        }
+        aside {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+        .panel-head {
+          padding: 12px 18px 10px;
+        }
+        .panel-head .eyebrow,
+        .panel-head p {
+          display: none;
+        }
+        .panel-head h2 {
+          margin: 0;
+          font-size: 16px;
+        }
+        .row {
+          padding: 10px 18px;
+        }
+        .item p,
+        .fields {
+          margin-left: 62px;
+          margin-right: 18px;
+        }
+        .panel-foot {
+          padding: 10px 18px;
+        }
+        .frame {
+          inset: 10px;
+          --l: 16px;
+        }
+        .brand {
+          top: 24px;
+          left: 26px;
+          right: 70px;
+        }
+        .brand .sub,
+        .hint {
+          display: none;
+        }
+        .tools {
+          top: 20px;
+          right: 20px;
+        }
+        .tool {
+          width: 36px;
+          height: 36px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hs::after {
+          animation: none;
+        }
+        .hs,
+        .bar i,
+        .item::before,
+        .tool,
+        .row .n {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <div class="stage" id="stage">
+        <canvas id="c" role="img" data-tl="canvas"></canvas>
+        <div class="frame" aria-hidden="true"></div>
+        <div class="brand">
+          <span class="eyebrow" data-t="eyebrow"></span>
+          <h1>HIIRO</h1>
+          <span class="sub" data-t="tag"></span>
+        </div>
+        <span class="hint" id="hint"></span>
+        <div id="hotspots"></div>
+        <div class="tools" role="toolbar" data-tl="tools">
+          <button class="tool" id="bReset" type="button" data-tl="reset">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9v11h14V9" />
+              <path d="M10 20v-6h4v6" />
+            </svg>
+          </button>
+          <button
+            class="tool"
+            id="bRotate"
+            type="button"
+            aria-pressed="true"
+            data-tl="rotate"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+              <path d="M20 4v4h-4" />
+            </svg>
+          </button>
+          <button
+            class="tool"
+            id="bFull"
+            type="button"
+            aria-pressed="false"
+            data-tl="full"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path id="fullPath" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
+          <button
+            class="tool"
+            id="bPlace"
+            type="button"
+            aria-pressed="false"
+            data-tl="place"
+            hidden
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 8v8M8 12h8" />
+            </svg>
+          </button>
+        </div>
+        <div class="loading" id="loading">
+          <span class="txt"
+            ><span data-t="loading"></span> <b id="loadPct"></b
+          ></span>
+          <span class="bar"><i id="loadBar"></i></span>
+          <p class="err" id="loadErr" hidden></p>
+        </div>
+      </div>
+      <aside>
+        <div class="panel-head">
+          <span class="eyebrow" data-t="panelEyebrow"></span>
+          <h2 data-t="panelTitle"></h2>
+          <p data-t="intro"></p>
+        </div>
+        <ol class="list" id="list"></ol>
+        <div class="panel-foot">
+          <div class="nav">
+            <button class="navbtn" id="bPrev" type="button" data-tl="prev">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </button>
+            <span class="count" id="count" aria-live="polite"></span>
+            <button class="navbtn" id="bNext" type="button" data-tl="next">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+          <a class="link" id="pageLink" target="_top" hidden
+            ><span data-t="page"></span> →</a
+          >
+          <div class="edit-foot" id="editFoot" hidden>
+            <p class="note" data-t="eNote"></p>
+            <button
+              class="btn"
+              id="bCopy"
+              type="button"
+              data-t="eCopy"
+            ></button>
+            <textarea
+              id="cfg"
+              readonly
+              spellcheck="false"
+              data-tl="eCopy"
+            ></textarea>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+          "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+      import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+      import { computeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+      // Fast raycasts (BVH) so hiding the points behind the robot costs almost nothing
+      THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+      THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+      /* ====== CONFIGURATION ======
+   Upload this page to wp-content/uploads/viewer3d/. `file` lists where the model is looked for, in order: GitHub (Lynxdrone/Tour3D,
+   wordpress/hiiro.glb) through the jsDelivr CDN, then hiiro.glb next to this page (used until the CDN copy is uploaded).
+   If the model changes, give the new file a new name and update `file`: browsers keep the old one up to 7 days.
+   hiiro.html#edit adds the tools to place points and copy their configuration (visitors never see them).
+   Page options: ?lang=en (English) and ?theme=dark (light by default), together as ?lang=en&theme=dark.
+   icon = an SVG file in the svg/ folder next to this page, shown on the marker and in the list; without one the point shows its number.
+   pos = point on the model, cam = where the camera looks from when the point opens (model coordinates).
+   view = starting camera angle in degrees [azimuth, elevation].
+   materials = new look for a material of the model, by its name: color, metalness (0-1), roughness (0 = mirror, 1 = matt). */
+      const HIIRO = {
+        file: [
+          "https://cdn.jsdelivr.net/gh/Lynxdrone/Tour3D@main/wordpress/hiiro.glb",
+          "hiiro.glb",
+        ],
+        page: {
+          fr: "https://lynxdrone.fr/hiiro/",
+          en: "https://lynxdrone.fr/en/en-hiiro/",
+        },
+        view: [-35, 20],
+        materials: {
+          // chassis, top cover, LED housings and springs: light brushed aluminium (the CAD export is dark grey, fully metallic)
+          alu: { color: "#c9ced2", metalness: 0.75, roughness: 0.38 },
+        },
+        hotspots: [
+          {
+            pos: [-0.26, 15.25, 9.05],
+            cam: [-1.4, 47.3, 107.1],
+            icon: "svg/icon-lidar.svg",
+            fr: [
+              "LiDAR",
+              "Capte 200 000 points par seconde avec une précision de 2 cm sur 40 m de portée, pour une cartographie fidèle de l'environnement.",
+            ],
+            en: [
+              "LiDAR",
+              "Captures 200,000 points per second with 2 cm precision over a 40 m range, for accurate mapping of the environment.",
+            ],
+          },
+          {
+            pos: [0.18, 9.97, 18.54],
+            cam: [-45.1, 49.1, 60.0],
+            icon: "svg/icon-dome.svg",
+            fr: [
+              "Dôme en polycarbonate",
+              "Dôme en polycarbonate qui protège la caméra dans tous les environnements. Résistant aux rayures, antireflet et remplaçable sur le terrain.",
+            ],
+            en: [
+              "Polycarbonate Dome",
+              "Polycarbonate dome to protect the camera in all environments. Scratch-resistant, anti-glare and replaceable in the field.",
+            ],
+          },
+          {
+            pos: [-1.68, 6.83, 23.07],
+            cam: [-28.7, 16.0, 63.5],
+            icon: "svg/icon-camera.svg",
+            fr: [
+              "Caméra 4K stabilisée",
+              "Filme en 4K à 30 images par seconde pour des images d'inspection nettes et détaillées. Stabilisée sur 3 axes et orientable sur 2 axes pour atteindre chaque recoin.",
+            ],
+            en: [
+              "Stabilized 4K Camera",
+              "Records 4K video at 30 fps for sharp, detailed inspection footage. 3-axis stabilization and 2-axis control to reach any spot.",
+            ],
+          },
+          {
+            pos: [-0.95, -2.72, 0.28],
+            cam: [-64.8, 17.3, 18.1],
+            icon: "svg/icon-suspension.svg",
+            fr: [
+              "Système de suspension",
+              "Une suspension passive qui assure une meilleure adhérence et de vraies capacités tout-terrain.",
+            ],
+            en: [
+              "Suspension System",
+              "A passive suspension system that ensures better grip and off-road capability.",
+            ],
+          },
+          {
+            pos: [-13.12, -4.71, 16.62],
+            cam: [-46.7, 23.2, 48.2],
+            icon: "svg/icon-wheels.svg",
+            fr: [
+              "6 roues motrices",
+              "Une transmission à 6 roues motrices pour une excellente motricité en toutes conditions.",
+            ],
+            en: [
+              "6-Wheel Drive",
+              "A 6-wheel drive system providing excellent traction in all conditions.",
+            ],
+          },
+          {
+            pos: [9.09, 0.73, 22.88],
+            cam: [-19.0, 21.0, 65.8],
+            icon: "svg/icon-light.svg",
+            fr: [
+              "LED omnidirectionnelle",
+              "LED directionnelle offrant un meilleur éclairage à longue portée.",
+            ],
+            en: [
+              "Omnidirectional LED",
+              "Directional LED providing better long-range illumination.",
+            ],
+          },
+          {
+            pos: [-0.08, 12.59, -0.8],
+            cam: [23.9, 36.4, -54.4],
+            icon: "svg/icon-status.svg",
+            fr: [
+              "LED d'état",
+              "Une LED qui indique l'état du robot à tout moment de la mission.",
+            ],
+            en: [
+              "Status LED",
+              "Status LED indicating the robot's status at any point during the mission.",
+            ],
+          },
+          {
+            pos: [-6.57, 7.06, 6.3],
+            cam: [-42.7, 26.4, 50.7],
+            icon: "svg/icon-chassis.svg",
+            fr: [
+              "Châssis en aluminium",
+              "Un châssis en aluminium léger mais résistant : l'équilibre idéal pour un robot durable, robuste et endurant dans tous les environnements. Châssis entièrement étanche.",
+            ],
+            en: [
+              "Aluminium Chassis",
+              "Lightweight yet strong aluminium chassis, offering the perfect balance for a durable, robust and hardy robot in all environments. Fully waterproof chassis.",
+            ],
+          },
+          {
+            pos: [-0.2, 9.6, -5.89],
+            cam: [29.1, 49.2, -38.9],
+            icon: "svg/icon-interface.svg",
+            fr: [
+              "Interface étanche",
+              "Interface d'alimentation étanche pour allumer le robot et le recharger en 1 h 30, avec un connecteur de données Ethernet 100/1000 pour transférer rapidement les données capturées.",
+            ],
+            en: [
+              "Waterproof Interface",
+              "Waterproof power interface for switching the robot on and recharging it in 1 hour 30 minutes, with a 100/1000 Ethernet data connector for fast transfer of captured data.",
+            ],
+          },
+          {
+            pos: [5.9, 11.14, -18.23],
+            cam: [53.7, 18.0, -41.1],
+            icon: "svg/icon-lifting.svg",
+            fr: [
+              "Anneaux de levage",
+              "Des anneaux de levage en aluminium pour manipuler le robot facilement et efficacement.",
+            ],
+            en: [
+              "Lifting Eyes",
+              "Aluminium lifting eyes for easy and efficient handling of the robot.",
+            ],
+          },
+          {
+            pos: [0.23, 3.06, -20.55],
+            cam: [12.5, 8.9, -69.1],
+            icon: "svg/icon-rear-camera.svg",
+            fr: [
+              "Caméra arrière",
+              "Une caméra de navigation supplémentaire pour garder un flux vidéo fiable, même quand le robot recule.",
+            ],
+            en: [
+              "Rear Camera",
+              "An additional navigation camera to provide a reliable video feed even when the robot is reversing.",
+            ],
+          },
+          {
+            pos: [-11.08, -3.47, -20.23],
+            cam: [-22.1, 13.5, -64.4],
+            icon: "svg/icon-breadcrumb.svg",
+            fr: [
+              "Support breadcrumb",
+              "Un support robuste pour fixer le dispositif breadcrumb du robot.",
+            ],
+            en: [
+              "Breadcrumb Track Mount",
+              "A sturdy mount for attaching the robot's breadcrumb track.",
+            ],
+          },
+        ],
+      };
+      /* =========================== */
+
+      const UI = {
+        fr: {
+          title: "HIIRO en 3D · Lynxdrone",
+          eyebrow: "Lynxdrone · Visite 3D",
+          tag: "Robot d'inspection",
+          canvas:
+            "Modèle 3D du robot HIIRO : faites glisser pour le faire pivoter, molette ou pincement pour zoomer.",
+          tools: "Commandes de la vue",
+          reset: "Recentrer la vue",
+          rotate: "Rotation automatique",
+          full: "Plein écran",
+          place: "Placer un point",
+          hintMouse:
+            "Glisser : pivoter · Molette : zoomer · Clic droit : déplacer",
+          hintTouch: "Un doigt : pivoter · Deux doigts : zoomer",
+          panelEyebrow: "Fiche interactive",
+          panelTitle: "Points clés",
+          intro:
+            "Cliquez sur une icône, sur le robot ou dans la liste, pour zoomer sur l'élément.",
+          prev: "Point précédent",
+          next: "Point suivant",
+          page: "Voir la page HIIRO",
+          loading: "Chargement du modèle 3D",
+          error:
+            "Le modèle 3D n'a pas pu être chargé. Rechargez la page pour réessayer.",
+          eNote:
+            "Mode édition : activez « Placer un point » puis cliquez sur le robot. Ces outils ne sont pas visibles sur le site.",
+          eCopy: "Copier la configuration",
+          eCopied: "Configuration copiée",
+          eTitle: "Titre",
+          eText: "Description",
+          eCam: "Utiliser la vue actuelle",
+          eDel: "Supprimer",
+        },
+        en: {
+          title: "HIIRO in 3D · Lynxdrone",
+          eyebrow: "Lynxdrone · 3D tour",
+          tag: "Inspection robot",
+          canvas:
+            "3D model of the HIIRO robot: drag to rotate it, scroll or pinch to zoom.",
+          tools: "View controls",
+          reset: "Reset view",
+          rotate: "Auto-rotate",
+          full: "Fullscreen",
+          place: "Place a point",
+          hintMouse: "Drag: rotate · Scroll: zoom · Right-drag: pan",
+          hintTouch: "One finger: rotate · Two fingers: zoom",
+          panelEyebrow: "Interactive tour",
+          panelTitle: "Key features",
+          intro:
+            "Click an icon on the robot or in the list to zoom in on that part.",
+          prev: "Previous point",
+          next: "Next point",
+          page: "View the HIIRO page",
+          loading: "Loading 3D model",
+          error:
+            "The 3D model could not be loaded. Reload the page to try again.",
+          eNote:
+            "Edit mode: turn on “Place a point”, then click the robot. Visitors never see these tools.",
+          eCopy: "Copy configuration",
+          eCopied: "Configuration copied",
+          eTitle: "Title",
+          eText: "Description",
+          eCam: "Use current view",
+          eDel: "Delete",
+        },
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const stage = $("stage"),
+        canvas = $("c"),
+        hsLayer = $("hotspots"),
+        list = $("list");
+      const reduceMotion = matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const params = new URLSearchParams(location.search);
+      const editMode = location.hash === "#edit" || params.has("edit");
+      const inFrame = (() => {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      })();
+      // ?lang=en wins; otherwise follow the WordPress page that embeds the viewer (/en/ pages are lang="en-…")
+      const lang = (() => {
+        let l = params.get("lang");
+        if (!l && inFrame)
+          try {
+            l = window.parent.document.documentElement.lang;
+          } catch {}
+        l = (l || "fr").slice(0, 2).toLowerCase();
+        return l in UI ? l : "en";
+      })();
+      const T = UI[lang];
+
+      document.documentElement.lang = lang;
+      document.title = T.title;
+      document.querySelectorAll("[data-t]").forEach((el) => {
+        el.textContent = T[el.dataset.t];
+      });
+      document.querySelectorAll("[data-tl]").forEach((el) => {
+        el.setAttribute("aria-label", T[el.dataset.tl]);
+        if (el.classList.contains("tool")) el.dataset.tip = T[el.dataset.tl];
+      });
+      $("hint").textContent = matchMedia("(hover: none) and (pointer: coarse)")
+        .matches
+        ? T.hintTouch
+        : T.hintMouse;
+      // The product page link only makes sense when the viewer is opened on its own, not inside that page
+      if (!inFrame && !editMode) {
+        $("pageLink").href = HIIRO.page[lang] || HIIRO.page.fr;
+        $("pageLink").hidden = false;
+      }
+
+      /* ---------- Scene ---------- */
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+      });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const dark = document.documentElement.dataset.theme === "dark";
+      const scene = new THREE.Scene();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      const key = new THREE.DirectionalLight(0xffffff, 1.6);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      // dark theme: a stronger back light outlines the dark robot against the dark background
+      const fill = new THREE.DirectionalLight(0xe6f3f9, dark ? 1.6 : 0.7);
+      fill.position.set(-4, 2, -3);
+      scene.add(fill);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcfd6da, 0.5));
+
+      // Soft contact shadow under the robot
+      const shadowTex = (() => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const x = c.getContext("2d");
+        const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, dark ? "rgba(0,0,0,.6)" : "rgba(32,40,45,.42)");
+        g.addColorStop(1, dark ? "rgba(0,0,0,0)" : "rgba(32,40,45,0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      })();
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.autoRotate = !reduceMotion;
+      controls.autoRotateSpeed = 0.6;
+      $("bRotate").setAttribute("aria-pressed", String(controls.autoRotate));
+
+      const root = new THREE.Group();
+      scene.add(root); // holds the model; its local coordinates are the hotspots' coordinates
+      let points = [],
+        activeIdx = -1,
+        occList = [],
+        radius = 1,
+        placing = false,
+        touched = false,
+        tween = null,
+        zoomTo = 0; // camera distance the mouse wheel is easing towards (0 = none)
+
+      /* ---------- Framing ---------- */
+      function frameModel(obj) {
+        root.add(obj);
+        root.updateMatrixWorld(true);
+        // precise: the compressed meshes' own bounding boxes are much bigger than the robot
+        const box = new THREE.Box3().setFromObject(obj, true),
+          size = box.getSize(new THREE.Vector3()),
+          c = box.getCenter(new THREE.Vector3());
+        const s = 2.2 / Math.max(size.x, size.y, size.z);
+        root.scale.setScalar(s);
+        root.position.copy(c).multiplyScalar(-s);
+        root.updateMatrixWorld(true);
+        radius = (size.length() * s) / 2;
+        ground.position.y = (-size.y * s) / 2 - 0.005;
+        ground.scale.setScalar(Math.max(size.x, size.z) * s * 1.3);
+        controls.minDistance = radius * 0.3;
+      }
+      function homeDist() {
+        const v = (camera.fov * Math.PI) / 180,
+          h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+        return (radius * 0.8) / Math.sin(Math.min(v, h) / 2);
+      }
+      function homeView() {
+        const [az, el] = HIIRO.view.map((d) => (d * Math.PI) / 180),
+          d = homeDist();
+        controls.maxDistance = d * 2.2;
+        return {
+          pos: new THREE.Vector3(
+            d * Math.cos(el) * Math.sin(az),
+            d * Math.sin(el),
+            d * Math.cos(el) * Math.cos(az),
+          ),
+          target: new THREE.Vector3(0, 0.06, 0),
+        };
+      }
+      const toWorld = (a) => root.localToWorld(new THREE.Vector3(...a));
+      const toLocal = (v, dp = 2) =>
+        root
+          .worldToLocal(v.clone())
+          .toArray()
+          .map((n) => +n.toFixed(dp));
+
+      /* ---------- Points ---------- */
+      const label = (p) => (p[lang] && p[lang][0] ? p[lang] : p.fr);
+      const pad = (n) => String(n).padStart(2, "0");
+      // Hotspot icons: the icon-*.svg files next to this page, inlined so they take the marker's colour.
+      // A point without an icon (or whose file can't be loaded) shows its number instead.
+      const icons = {};
+      const iconsReady = Promise.all(
+        [...new Set(HIIRO.hotspots.map((h) => h.icon).filter(Boolean))].map((f) =>
+          fetch(new URL(f, location.href))
+            .then((r) => (r.ok ? r.text() : ""))
+            .then((t) => {
+              if (t.trim().startsWith("<svg")) icons[f] = t;
+            })
+            .catch(() => {}),
+        ),
+      );
+
+      function renderPoints() {
+        hsLayer.replaceChildren();
+        list.replaceChildren();
+        points.forEach((p, i) => {
+          const [title, text] = label(p),
+            ico = icons[p.icon];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hs";
+          if (ico) b.innerHTML = ico;
+          else b.textContent = i + 1;
+          b.dataset.label = title;
+          b.setAttribute("aria-label", `${i + 1}. ${title}`);
+          b.addEventListener("click", (e) => {
+            e.stopPropagation();
+            focusPoint(i);
+          });
+          hsLayer.append(b);
+
+          const li = document.createElement("li");
+          li.className = "item";
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "row";
+          row.innerHTML = '<span class="n"></span><span class="t"></span>';
+          const n = row.querySelector(".n");
+          if (ico) {
+            n.innerHTML = ico;
+            n.classList.add("ico");
+          } else n.textContent = pad(i + 1);
+          row.querySelector(".t").textContent = title;
+          row.addEventListener("click", () =>
+            i === activeIdx && !editMode ? setActive(-1) : focusPoint(i),
+          );
+          li.append(row);
+          if (editMode) li.append(editFields(p, i, b, row));
+          else {
+            const d = document.createElement("p");
+            d.textContent = text;
+            li.append(d);
+          }
+          list.append(li);
+          Object.assign(p, { el: b, li, row });
+        });
+        setActive(activeIdx);
+        updateCfg();
+      }
+      function setActive(i) {
+        activeIdx = i;
+        points.forEach((p, j) => {
+          p.el.classList.toggle("active", j === i);
+          p.li.classList.toggle("active", j === i);
+          p.row.setAttribute("aria-expanded", String(j === i));
+        });
+        stage.classList.toggle("focus", i >= 0);
+        $("count").textContent =
+          `${i < 0 ? "–" : pad(i + 1)} / ${pad(points.length)}`;
+        if (i >= 0) revealInList(points[i].li);
+        kick();
+      }
+      // Scroll only the list: scrollIntoView would also scroll the WordPress page around the iframe
+      function revealInList(li) {
+        const top = li.offsetTop,
+          bottom = top + li.offsetHeight,
+          behavior = reduceMotion ? "auto" : "smooth";
+        if (top < list.scrollTop) list.scrollTo({ top, behavior });
+        else if (bottom > list.scrollTop + list.clientHeight)
+          list.scrollTo({
+            top: Math.min(top, bottom - list.clientHeight),
+            behavior,
+          });
+      }
+      function focusPoint(i) {
+        if (!points[i]) return;
+        setActive(i);
+        stopAutoRotate();
+        const p = points[i],
+          world = toWorld(p.pos);
+        const off = p.cam
+          ? toWorld(p.cam).sub(world)
+          : camera.position.clone().sub(controls.target);
+        const dist = Math.min(off.length(), radius * 1.35);
+        animateTo(
+          world.clone().addScaledVector(off.normalize(), dist),
+          world.clone().multiplyScalar(0.85),
+        );
+      }
+      function step(d) {
+        const n = points.length;
+        if (n)
+          focusPoint(
+            ((activeIdx < 0 ? (d > 0 ? -1 : 0) : activeIdx) + d + n) % n,
+          );
+      }
+      // Orbit around the target instead of cutting straight through the robot
+      function animateTo(pos, target) {
+        const a = camera.position.clone().sub(controls.target),
+          b = pos.clone().sub(target);
+        const q = new THREE.Quaternion().setFromUnitVectors(
+          a.clone().normalize(),
+          b.clone().normalize(),
+        );
+        tween = {
+          t0: controls.target.clone(),
+          t1: target.clone(),
+          l0: a.length(),
+          l1: b.length(),
+          d0: a.normalize(),
+          q,
+          lift: (radius * 0.45 * a.angleTo(b)) / Math.PI,
+          start: performance.now(),
+          dur: reduceMotion ? 1 : 1000,
+        };
+        zoomTo = 0;
+      }
+      const qId = new THREE.Quaternion(),
+        qTmp = new THREE.Quaternion();
+      function stepTween(t) {
+        const k = Math.min(1, (t - tween.start) / tween.dur),
+          e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        controls.target.lerpVectors(tween.t0, tween.t1, e);
+        qTmp.slerpQuaternions(qId, tween.q, e);
+        const len =
+          THREE.MathUtils.lerp(tween.l0, tween.l1, e) +
+          Math.sin(Math.PI * e) * tween.lift;
+        camera.position
+          .copy(tween.d0)
+          .applyQuaternion(qTmp)
+          .multiplyScalar(len)
+          .add(controls.target);
+        if (k >= 1) tween = null;
+      }
+
+      /* ---------- Edit mode ---------- */
+      function editFields(p, i, hs, row) {
+        const box = document.createElement("div");
+        box.className = "fields";
+        box.innerHTML =
+          '<input type="text"><textarea rows="3"></textarea><div class="acts"><button type="button" class="mini"></button><button type="button" class="mini"></button></div>';
+        const [t, d] = box.querySelectorAll("input, textarea"),
+          [bCam, bDel] = box.querySelectorAll(".mini");
+        t.setAttribute("aria-label", T.eTitle);
+        d.setAttribute("aria-label", T.eText);
+        bCam.textContent = T.eCam;
+        bDel.textContent = T.eDel;
+        t.value = p[lang][0];
+        d.value = p[lang][1];
+        t.addEventListener("input", () => {
+          p[lang][0] = t.value;
+          row.querySelector(".t").textContent = t.value;
+          hs.dataset.label = t.value;
+          updateCfg();
+        });
+        d.addEventListener("input", () => {
+          p[lang][1] = d.value;
+          updateCfg();
+        });
+        bCam.addEventListener("click", () => {
+          p.cam = toLocal(camera.position, 1);
+          updateCfg();
+        });
+        bDel.addEventListener("click", () => {
+          points.splice(i, 1);
+          activeIdx = -1;
+          renderPoints();
+        });
+        return box;
+      }
+      // Same format as HIIRO.hotspots above, ready to paste back into this file
+      function updateCfg() {
+        if (!editMode) return;
+        const rows = points.map(
+          (p) =>
+            `    { pos: ${JSON.stringify(p.pos)}${p.cam ? `, cam: ${JSON.stringify(p.cam)}` : ""}${p.icon ? `, icon: ${JSON.stringify(p.icon)}` : ""},\n` +
+            `      fr: ${JSON.stringify(p.fr)},\n      en: ${JSON.stringify(p.en)} },`,
+        );
+        $("cfg").value = `  hotspots: [\n${rows.join("\n")}\n  ],`;
+      }
+      function setPlacing(on) {
+        placing = on;
+        stage.classList.toggle("placing", on);
+        $("bPlace").setAttribute("aria-pressed", String(on));
+      }
+      if (editMode) {
+        $("bPlace").hidden = false;
+        $("editFoot").hidden = false;
+        $("bPlace").addEventListener("click", () => setPlacing(!placing));
+        $("bCopy").addEventListener("click", async () => {
+          const c = $("cfg");
+          try {
+            await navigator.clipboard.writeText(c.value);
+          } catch {
+            c.select();
+            document.execCommand("copy");
+          }
+          $("bCopy").textContent = T.eCopied;
+          setTimeout(() => {
+            $("bCopy").textContent = T.eCopy;
+          }, 1800);
+        });
+      }
+      let down = null;
+      canvas.addEventListener("pointerdown", (e) => {
+        down = e.isPrimary ? [e.clientX, e.clientY] : null;
+      });
+      canvas.addEventListener("pointerup", (e) => {
+        if (
+          !placing ||
+          !down ||
+          Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5
+        )
+          return;
+        const r = canvas.getBoundingClientRect();
+        ray.far = Infinity;
+        ray.setFromCamera(
+          new THREE.Vector2(
+            ((e.clientX - r.left) / r.width) * 2 - 1,
+            -((e.clientY - r.top) / r.height) * 2 + 1,
+          ),
+          camera,
+        );
+        const hit = ray.intersectObjects(occList, false)[0];
+        if (!hit) return;
+        const n = points.length + 1;
+        points.push({
+          pos: toLocal(hit.point),
+          cam: toLocal(camera.position, 1),
+          fr: [`Point ${n}`, ""],
+          en: [`Point ${n}`, ""],
+        });
+        renderPoints();
+        setActive(points.length - 1);
+        setTimeout(
+          () => points[activeIdx]?.li.querySelector("input")?.select(),
+          0,
+        );
+      });
+
+      /* ---------- Render loop (only redraws when something moved) ---------- */
+      const ray = new THREE.Raycaster(),
+        tmp = new THREE.Vector3(),
+        dir = new THREE.Vector3();
+      ray.firstHitOnly = true;
+      let visible = true,
+        dirty = true,
+        occDirty = true,
+        busyUntil = 0,
+        lastRender = 0,
+        lastOcc = 0,
+        lastFrame = 0;
+      function kick(ms = 0) {
+        dirty = true;
+        occDirty = true;
+        busyUntil = Math.max(busyUntil, performance.now() + ms);
+      }
+      // Fully paused while the viewer is scrolled out of sight or the tab is hidden
+      new IntersectionObserver((es) => {
+        visible = es[0].isIntersecting;
+        if (visible) kick();
+      }).observe(stage);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) kick();
+      });
+      controls.addEventListener("change", () => {
+        dirty = true;
+        occDirty = true;
+      });
+
+      function resize() {
+        const r = stage.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        renderer.setSize(r.width, r.height, false);
+        camera.aspect = r.width / r.height;
+        camera.updateProjectionMatrix();
+        // Before anyone touches it, keep the whole robot in frame when the iframe or phone changes size
+        if (!touched && !tween && activeIdx < 0 && root.children.length) {
+          const d = camera.position.clone().sub(controls.target).normalize();
+          camera.position.copy(controls.target).addScaledVector(d, homeDist());
+          homeView();
+        }
+        kick();
+      }
+      new ResizeObserver(resize).observe(stage);
+
+      function loop(t) {
+        requestAnimationFrame(loop);
+        if (!visible || document.hidden) return;
+        const dt = Math.min(100, t - lastFrame);
+        lastFrame = t;
+        if (tween) {
+          stepTween(t);
+          dirty = true;
+          occDirty = true;
+        }
+        if (zoomTo) {
+          // time-based easing, so the zoom glides the same way at any frame rate
+          const off = camera.position.clone().sub(controls.target),
+            d = off.length(),
+            next = d + (zoomTo - d) * (reduceMotion ? 1 : 1 - Math.exp(-dt / 70));
+          camera.position.copy(controls.target).addScaledVector(off.normalize(), next);
+          if (Math.abs(zoomTo - next) < zoomTo * 0.001) zoomTo = 0;
+          dirty = true;
+          occDirty = true;
+        }
+        controls.update();
+        if (t < busyUntil) dirty = true;
+        if (dirty && !(controls.autoRotate && !tween && t - lastRender < 30)) {
+          // auto-rotate capped at ~30 fps
+          dirty = false;
+          lastRender = t;
+          renderer.render(scene, camera);
+          placeHotspots();
+        }
+        // Fade the points hidden behind the robot: at most ~8 times a second, and once more after the camera stops
+        if (occDirty && occList.length && t - lastOcc > 120) {
+          lastOcc = t;
+          occDirty = false;
+          checkOcclusion();
+        }
+      }
+      function placeHotspots() {
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight;
+        points.forEach((p) => {
+          const v = root.localToWorld(tmp.set(...p.pos)).project(camera),
+            x = ((v.x + 1) / 2) * w,
+            y = ((1 - v.y) / 2) * h;
+          p.el.classList.toggle(
+            "offscreen",
+            v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05,
+          );
+          p.el.classList.toggle("flip", x > w - 220);
+          p.el.style.transform = `translate(${x}px, ${y}px)`;
+        });
+      }
+      function checkOcclusion() {
+        points.forEach((p) => {
+          const world = root.localToWorld(tmp.set(...p.pos)),
+            dist = camera.position.distanceTo(world);
+          ray.set(
+            camera.position,
+            dir.subVectors(world, camera.position).normalize(),
+          );
+          ray.far = dist;
+          const hit = ray.intersectObjects(occList, false)[0];
+          p.el.classList.toggle(
+            "occluded",
+            !!hit && hit.distance < dist - 0.04,
+          );
+        });
+      }
+
+      /* ---------- Controls ---------- */
+      function stopAutoRotate() {
+        controls.autoRotate = false;
+        $("bRotate").setAttribute("aria-pressed", "false");
+      }
+      function takeOver() {
+        tween = null;
+        touched = true;
+        stage.classList.add("touched");
+        stopAutoRotate();
+      }
+      controls.addEventListener("start", takeOver);
+      // Mouse wheel / touchpad zoom, eased and proportional to the scroll. OrbitControls (r160) jumps 5% per
+      // wheel event whatever its size, which looks steppy and drops steps when the browser merges events.
+      // Captured on the stage so it also works over the hotspots; pinch on phones stays with OrbitControls.
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          if (!root.children.length) return;
+          e.preventDefault();
+          e.stopPropagation(); // keeps OrbitControls' own wheel zoom out of it
+          takeOver();
+          let px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+          if (e.ctrlKey) px *= 5; // touchpad pinch arrives as ctrl + small wheel steps
+          const from = zoomTo || camera.position.distanceTo(controls.target);
+          zoomTo = THREE.MathUtils.clamp(
+            from * Math.exp(THREE.MathUtils.clamp(px, -300, 300) * 0.001),
+            controls.minDistance,
+            controls.maxDistance,
+          );
+          kick();
+        },
+        { capture: true, passive: false },
+      );
+      $("bRotate").addEventListener("click", () => {
+        controls.autoRotate = !controls.autoRotate;
+        $("bRotate").setAttribute("aria-pressed", String(controls.autoRotate));
+        kick();
+      });
+      $("bReset").addEventListener("click", () => {
+        setActive(-1);
+        const v = homeView();
+        animateTo(v.pos, v.target);
+      });
+      $("bPrev").addEventListener("click", () => step(-1));
+      $("bNext").addEventListener("click", () => step(1));
+      if (!document.fullscreenEnabled) $("bFull").hidden = true; // e.g. iPhone, or an iframe without allow="fullscreen"
+      $("bFull").addEventListener("click", () => {
+        try {
+          const r = document.fullscreenElement
+            ? document.exitFullscreen()
+            : $("app").requestFullscreen();
+          r?.catch?.(() => {});
+        } catch {}
+      });
+      document.addEventListener("fullscreenchange", () => {
+        const on = !!document.fullscreenElement;
+        $("bFull").setAttribute("aria-pressed", String(on));
+        $("fullPath").setAttribute(
+          "d",
+          on
+            ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+            : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+        );
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.target.closest("input, textarea")) return;
+        if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
+        else if (e.key === "Escape") {
+          if (placing) setPlacing(false);
+          else setActive(-1);
+        }
+      });
+
+      /* ---------- Loading ---------- */
+      function showProgress(pct) {
+        $("loadPct").textContent =
+          pct == null ? "" : lang === "fr" ? `${pct} %` : `${pct}%`;
+        $("loadBar").style.width = (pct ?? 15) + "%";
+      }
+      // Streams the file so the bar stays right when the CDN compresses it (Content-Length is then the
+      // compressed size): a .glb states its full size in its header, bytes 8-11
+      async function fetchGlb(url) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+        if (!res.body) return res.arrayBuffer();
+        const reader = res.body.getReader(),
+          chunks = [];
+        let loaded = 0,
+          total = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.byteLength;
+          if (!total && chunks[0].byteLength >= 12) {
+            const head = new DataView(chunks[0].buffer, chunks[0].byteOffset, 12);
+            if (head.getUint32(0, true) === 0x46546c67) total = head.getUint32(8, true); // "glTF"
+          }
+          if (total) showProgress(Math.min(100, Math.round((loaded / total) * 100)));
+        }
+        const buf = new Uint8Array(loaded);
+        let at = 0;
+        for (const c of chunks) {
+          buf.set(c, at);
+          at += c.byteLength;
+        }
+        return buf.buffer;
+      }
+      showProgress(0);
+      // Each place in `file` in turn, until one has the model
+      const sources = [].concat(HIIRO.file);
+      const fetchFirst = (i = 0) =>
+        fetchGlb(new URL(sources[i], location.href).href).catch((err) =>
+          i + 1 < sources.length ? fetchFirst(i + 1) : Promise.reject(err),
+        );
+      fetchFirst()
+        .then((buf) =>
+          new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, ""),
+        )
+        .then((gltf) => {
+          const model = gltf.scene,
+            meshes = [];
+          model.traverse((o) => {
+            if (o.isMesh) {
+              meshes.push(o);
+              o.material.envMapIntensity = 1;
+              const look = HIIRO.materials?.[o.material.name];
+              if (look) o.material.setValues(look);
+            }
+          });
+          frameModel(model);
+          const v = homeView();
+          camera.position.copy(v.pos);
+          controls.target.copy(v.target);
+          controls.update();
+          $("loading").hidden = true;
+          iconsReady.then(() => {
+            points = HIIRO.hotspots.map((h) => ({
+              pos: [...h.pos],
+              cam: h.cam ? [...h.cam] : null,
+              icon: h.icon,
+              fr: [...h.fr],
+              en: [...(h.en || h.fr)],
+            }));
+            renderPoints();
+          });
+          kick(1500);
+          // Build the raycast trees one mesh at a time after the first frame, so the robot shows up straight away
+          const build = (k) => {
+            if (k === meshes.length) {
+              occList = meshes.filter((m) => !m.material.transparent);
+              kick();
+              return;
+            }
+            meshes[k].geometry.computeBoundsTree();
+            setTimeout(() => build(k + 1), 0);
+          };
+          setTimeout(() => build(0), 50);
+        })
+        .catch((err) => {
+          console.error("HIIRO 3D:", err);
+          $("loadPct").textContent = "";
+          $("loadBar").parentElement.hidden = true;
+          $("loadErr").textContent =
+            T.error + (editMode ? ` (${sources.join(", ")})` : "");
+          $("loadErr").hidden = false;
+        });
+
+      resize();
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
