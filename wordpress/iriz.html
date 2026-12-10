@@ -912,10 +912,13 @@
    up = the model's up axis: "z" stands the robot up, like "Up axis: Z" in the FBX viewer (point coordinates stay the FBX's own).
    view = starting camera angle in degrees [azimuth, elevation].
    materials = new look for a material of the model, by its name: color, metalness (0-1), roughness (0 = mirror, 1 = matt).
-   hotspots = the points, same format as iriz.html: { pos, cam, icon, fr: [title, text], en: [title, text] }.
+   hotspots = the points, same format as hiiro.html: { pos, cam, icon, fr: [title, text], en: [title, text] }.
    pos = point on the model, cam = where the camera looks from when the point opens (model coordinates).
    icon = an SVG file in the svg/ folder next to this page, shown on the marker and in the list; without one the point shows its number.
    While there are none, the key-feature panel is hidden and the robot uses the whole width. */
+      // HIIRO's finishes, shared by several CAD colours below
+      const ALU = { color: "#c9ced2", metalness: 0.75, roughness: 0.38 }, // light brushed aluminium
+        BLACK = { color: "#030303", metalness: 0, roughness: 0.5 }; // black plastic / carbon, glossy highlights
       const IRIZ = {
         file: [
           "https://cdn.jsdelivr.net/gh/Lynxdrone/Tour3D@main/wordpress/iriz.glb",
@@ -933,9 +936,27 @@
           glass: { color: "#ffffff", opacity: 0.25, metalness: 0, roughness: 0.05 },
           // A8 gimbal camera under the dome: black (mid grey in the CAD export)
           camera: { color: "#1b1d1f", metalness: 0.15, roughness: 0.45 },
+          // body plates, chassis and brackets: aluminium like HIIRO (light blue-grey in the CAD export)
+          "Opaque(221,232,253)": ALU,
+          "Opaque(221,232,255)": ALU,
+          "Opaque(229,234,237)": ALU,
+          "Opaque(221,221,227)": ALU,
+          "Opaque(202,209,238)": ALU,
+          // tyres (and the LiDAR's small link box): matt black rubber like HIIRO's tyres (dark grey in the CAD export)
+          "Opaque(64,64,64)": { color: "#030303", metalness: 0, roughness: 0.75 },
+          // carbon shells around the dome and at the back, rear cover, dome ring, LED mounts: black like HIIRO (mid grey in the CAD export)
+          "Opaque(96,96,96)": BLACK,
           // LED circuit boards and the frame around the 6-LED strips: black (PCB green and gold in the CAD export)
-          "Opaque(0,128,0)": { color: "#141516", metalness: 0.1, roughness: 0.5 },
-          "Opaque(255,214,94)": { color: "#141516", metalness: 0.1, roughness: 0.5 },
+          "Opaque(0,128,0)": BLACK,
+          "Opaque(255,214,94)": BLACK,
+          // Gemini 336L depth camera (front bar under the dome): black housing, smoked glass front a little lighter than
+          // its frame, metallic lens rings (beige, green and brown in the CAD export); lower roughness = more reflection
+          "Opaque(255,227,196)": BLACK,
+          "Opaque(243,254,177)": BLACK,
+          "Opaque(145,191,157)": { color: "#262a30", metalness: 0, roughness: 0.15 },
+          "Opaque(128,64,64)": { color: "#3b4654", metalness: 0.8, roughness: 0.2 },
+          "Opaque(0,255,255)": BLACK,
+          "Opaque(192,0,0)": BLACK,
         },
         hotspots: [],
       };
